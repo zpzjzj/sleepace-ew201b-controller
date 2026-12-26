@@ -94,10 +94,12 @@
     }
     .presets { display: flex; gap: 8px; flex-wrap: wrap; }
     .swatch {
-      width: 32px; height: 32px; border-radius: 50%;
-      border: 2px solid rgba(255,255,255,0.25); cursor: pointer; padding: 0;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      background: #0f172a; border: 1px solid var(--border); border-radius: 10px;
+      padding: 7px 8px; cursor: pointer; min-width: 58px; font-size: 12px; color: var(--muted);
     }
-    .swatch:hover:not(:disabled) { transform: scale(1.08); }
+    .swatch.active { border-color: var(--primary); color: var(--text); }
+    .dot { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.28); }
     .days { display: flex; gap: 6px; flex-wrap: wrap; }
     .day-btn {
       padding: 5px 10px; font-size: 13px; border-radius: 7px;
@@ -125,6 +127,7 @@
       </h2>
       <div class="row">
         <button id="btnRefresh">刷新设备状态</button>
+        <button id="btnSyncTime" class="success">一键同步电脑时间</button>
         <span id="deviceInfoText" style="font-size:13px;color:var(--muted);"></span>
       </div>
     </div>
@@ -144,24 +147,17 @@
           <input id="brightnessRange" type="range" min="1" max="100" value="50" />
           <span id="brightnessVal" class="val-pill">50%</span>
         </div>
-        <div class="field">
-          <label for="colorPicker">彩光颜色</label>
-          <div class="row" style="flex:1;">
-            <input id="colorPicker" type="color" value="#ff6b2b" />
-            <button id="btnApplyColor">应用彩光</button>
-          </div>
-        </div>
-        <div class="field">
-          <label>快捷预设</label>
-          <div class="presets">
-            <button class="swatch" data-mode="white" title="暖白光" style="background:#fff4d6;"></button>
-            <button class="swatch" data-mode="color" data-rgb="255,80,10" title="助眠日落红橙" style="background:#ff500a;"></button>
-            <button class="swatch" data-mode="color" data-rgb="255,165,30" title="温暖琥珀" style="background:#ffa51e;"></button>
-            <button class="swatch" data-mode="color" data-rgb="56,189,248" title="清凉海蓝" style="background:#38bdf8;"></button>
-            <button class="swatch" data-mode="color" data-rgb="168,85,247" title="氛围紫" style="background:#a855f7;"></button>
-            <button class="swatch" data-mode="color" data-rgb="34,197,94" title="森林绿" style="background:#22c55e;"></button>
-            <button class="swatch" data-mode="color" data-rgb="244,63,94" title="玫瑰粉" style="background:#f43f5e;"></button>
-          </div>
+        <div class="presets" id="modePresets">
+          <button class="swatch" data-mode="0"><span class="dot" style="background:#fff3d1;"></span>暖白</button>
+          <button class="swatch" data-mode="1"><span class="dot" style="background:#e0f2fe;"></span>冷白</button>
+          <button class="swatch" data-mode="2"><span class="dot" style="background:#ef4444;"></span>红光</button>
+          <button class="swatch" data-mode="3"><span class="dot" style="background:#f97316;"></span>橙光</button>
+          <button class="swatch" data-mode="4"><span class="dot" style="background:#fde047;"></span>暖黄</button>
+          <button class="swatch" data-mode="5"><span class="dot" style="background:#22c55e;"></span>绿光</button>
+          <button class="swatch" data-mode="6"><span class="dot" style="background:#22d3ee;"></span>青光</button>
+          <button class="swatch" data-mode="7"><span class="dot" style="background:#3b82f6;"></span>蓝光</button>
+          <button class="swatch" data-mode="8"><span class="dot" style="background:#a855f7;"></span>紫光</button>
+          <button class="swatch" data-mode="9"><span class="dot" style="background:conic-gradient(#ef4444,#f59e0b,#22c55e,#3b82f6,#a855f7,#ef4444);"></span>七彩流光</button>
         </div>
       </div>
     </div>
@@ -363,34 +359,25 @@
     }
 
     $('btnRefresh').addEventListener('click', refreshStatus);
-    $('btnWhiteOn').addEventListener('click', () => applyLight({ on: true, mode: 'white', brightness: Number($('brightnessRange').value) }));
+    $('btnSyncTime').addEventListener('click', async () => {
+      try {
+        await postJson('/api/time-sync', {});
+        log('已同步电脑当前时间');
+      } catch (e) { log(`时间同步失败: ${e.message}`); }
+    });
+    $('btnWhiteOn').addEventListener('click', () => applyLight({ on: true, mode: 0, brightness: Number($('brightnessRange').value) }));
     $('btnLightOff').addEventListener('click', () => applyLight({ on: false }));
 
     $('brightnessRange').addEventListener('input', () => { $('brightnessVal').textContent = `${$('brightnessRange').value}%`; });
     $('brightnessRange').addEventListener('change', () => {
-      const bri = Number($('brightnessRange').value);
-      if (currentLightMode === 'white') applyLight({ on: true, mode: 'white', brightness: bri });
-      else {
-        const [r, g, b] = hexToRgb($('colorPicker').value);
-        applyLight({ on: true, mode: 'color', brightness: bri, r, g, b });
-      }
+      applyLight({ on: true, brightnessOnly: true, brightness: Number($('brightnessRange').value) });
     });
 
-    $('btnApplyColor').addEventListener('click', () => {
-      const [r, g, b] = hexToRgb($('colorPicker').value);
-      applyLight({ on: true, mode: 'color', brightness: Number($('brightnessRange').value), r, g, b });
-    });
-
-    document.querySelectorAll('.swatch').forEach(btn => {
+    document.querySelectorAll('#modePresets .swatch').forEach(btn => {
       btn.addEventListener('click', () => {
-        const bri = Number($('brightnessRange').value);
-        if (btn.dataset.mode === 'white') {
-          applyLight({ on: true, mode: 'white', brightness: bri });
-        } else {
-          const [r, g, b] = btn.dataset.rgb.split(',').map(Number);
-          $('colorPicker').value = '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
-          applyLight({ on: true, mode: 'color', brightness: bri, r, g, b });
-        }
+        const m = Number(btn.dataset.mode);
+        document.querySelectorAll('#modePresets .swatch').forEach(b => b.classList.toggle('active', Number(b.dataset.mode) === m));
+        applyLight({ on: true, mode: m, brightness: Number($('brightnessRange').value) });
       });
     });
 
