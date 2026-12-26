@@ -157,15 +157,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if self.path == "/api/light":
                 if not data.get("on", False):
                     ok, pkts, raw_log = run_ble_commands(["raw 48 00 0"])
+                elif data.get("brightnessOnly"):
+                    bri = max(1, min(100, int(data.get("brightness", 50))))
+                    pl = bytes([0x02, bri]).hex()
+                    ok, pkts, raw_log = run_ble_commands([f"raw 48 {pl} 0"])
                 else:
                     bri = max(1, min(100, int(data.get("brightness", 50))))
-                    if data.get("mode") == "color":
-                        r = max(0, min(255, int(data.get("r", 255))))
-                        g = max(0, min(255, int(data.get("g", 100))))
-                        b = max(0, min(255, int(data.get("b", 30))))
-                        pl = bytes([0x01, bri, 0x01, r, g, b, 0x00]).hex()
-                    else:
-                        pl = bytes([0x01, bri, 0x00, 0xff, 0xff, 0xff, 100]).hex()
+                    mode = max(0, min(9, int(data.get("mode", 0))))
+                    pl = bytes([0x01, bri, mode]).hex()
                     ok, pkts, raw_log = run_ble_commands([f"raw 48 {pl} 0"])
                 rsp_ok = any(p["cmd"] == 48 and p["rsp"] == 0 for p in pkts)
                 self.send_json({"ok": ok and rsp_ok, "log": raw_log})
@@ -205,8 +204,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 ts = int(time.time())
                 tz = -time.timezone
                 pl = struct.pack(">iiBi", ts, tz, 0, 0).hex()
-                ok, pkts, raw_log = run_ble_commands([f"raw 16 {pl} 0"])
-                rsp_ok = any(p["cmd"] == 16 and p["rsp"] == 0 for p in pkts)
+                ok, pkts, raw_log = run_ble_commands([f"raw 22 {pl} 0"])
+                rsp_ok = any(p["cmd"] == 22 and p["rsp"] == 0 for p in pkts)
                 self.send_json({"ok": rsp_ok, "log": raw_log})
                 return
 
