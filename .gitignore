@@ -1,0 +1,7 @@
+ble.log
+cmd.txt
+SleepaceBLE.app/Contents/MacOS/SleepaceBLE
+SleepaceBLE.app/Contents/_CodeSignature/
+.DS_Store
+__pycache__/
+*.pyc
